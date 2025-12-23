@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ValueWheel Pro | Fundamental Income Terminal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: { 800: '#1e293b', 850: '#151e2e', 900: '#0f172a', 950: '#020617' },
+                        gold: { 400: '#fbbf24', 500: '#f59e0b', 600: '#d97706' },
+                        emerald: { 450: '#10b981' },
+                        danger: { 500: '#ef4444' }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Terminal Aesthetics */
+        body { background-color: #020617; background-image: radial-gradient(circle at 50% 0%, #1e293b 0%, #020617 60%); }
+        .glass-panel { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.1); }
+        .glass-header { background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(10px); border-bottom: 1px solid rgba(148, 163, 184, 0.1); }
+        
+        /* Custom Inputs */
+        .term-input { @apply bg-slate-900/50 border border-slate-700/50 text-slate-200 rounded px-3 py-2 text-sm outline-none focus:border-gold-500/50 focus:ring-1 focus:ring-gold-500/50 transition-all font-mono; }
+        
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        
+        .leg-row { animation: slideDown 0.2s ease-out; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="text-slate-300 font-sans h-screen flex flex-col overflow-hidden">
+
+    <!-- TOP NAV -->
+    <header class="glass-header h-14 flex items-center justify-between px-6 shrink-0 z-50">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-gradient-to-br from-gold-400 to-gold-600 rounded-lg flex items-center justify-center text-slate-900 shadow-lg shadow-gold-500/20">
+                <i data-lucide="aperture" class="w-5 h-5"></i>
+            </div>
+            <h1 class="font-bold text-lg text-white tracking-tight">Value<span class="text-gold-500">Wheel</span> <span class="text-[10px] text-slate-500 bg-slate-800 px-1.5 py-0.5 rounded border border-slate-700 ml-1">PRO</span></h1>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <div class="relative group">
+                <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-gold-500 transition-colors"></i>
+                <input type="text" id="ticker-input" value="PYPL" class="bg-slate-900 border border-slate-700 rounded-full pl-10 pr-4 py-1.5 text-sm font-bold text-white w-32 focus:w-48 transition-all outline-none uppercase placeholder-slate-600" onkeydown="if(event.key==='Enter') fetchData()">
+            </div>
+            <button onclick="fetchData()" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-gold-500 transition-colors border border-slate-700">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+            <input type="password" id="api-key" value="gEZA1HnJ4wGa3bbLcjBluU43hr3T8GKs" class="hidden">
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- LEFT SIDEBAR: Navigation -->
+        <nav class="w-16 lg:w-64 bg-slate-950 border-r border-slate-800 flex flex-col shrink-0 py-4">
+            <div class="px-2 space-y-1">
+                <button class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-gold-500/10 text-gold-500 border border-gold-500/20 transition-all cursor-default">
+                    <i data-lucide="hammer" class="w-5 h-5"></i>
+                    <span class="hidden lg:block">Strategy Desk</span>
+                </button>
+            </div>
+            
+            <div class="mt-auto px-4 pb-4 hidden lg:block">
+                <div class="glass-panel p-3 rounded-xl">
+                    <div class="text-[10px] text-slate-500 uppercase font-bold mb-2">Market Data</div>
+                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-400">Risk Free</span> <span class="text-emerald-400 font-mono">4.5%</span></div>
+                    <div class="flex justify-between text-xs"><span class="text-slate-400">VIX</span> <span class="text-white font-mono">14.2</span></div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- CENTER: Main Workspace -->
+        <main class="flex-1 overflow-y-auto p-6 relative" id="main-area">
+            
+            <!-- LOADER OVERLAY -->
+            <div id="loader" class="absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex flex-col items-center justify-center hidden">
+                <div class="w-8 h-8 border-2 border-slate-700 border-t-gold-500 rounded-full animate-spin"></div>
+                <p class="text-slate-400 text-xs mt-3 animate-pulse">Fetching Market Data...</p>
+            </div>
+
+            <!-- VIEW -->
+            <div id="view-builder" class="space-y-6 max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-2">
+                
+                <!-- FUNDAMENTAL HEADER -->
+                <div class="glass-panel rounded-2xl p-6 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-6 opacity-5"><i data-lucide="bar-chart-2" class="w-32 h-32"></i></div>
+                    
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 relative z-10">
+                        <div>
+                            <div class="flex items-center gap-3 mb-1">
+                                <h2 id="fund-name" class="text-2xl font-bold text-white">Apple Inc.</h2>
+                                <span id="fund-ticker" class="text-xs font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded border border-slate-700">AAPL</span>
+                            </div>
+                            <div class="flex items-baseline gap-3">
+                                <span id="fund-price" class="text-3xl font-mono font-bold text-gold-500">$0.00</span>
+                                <span id="fund-sector" class="text-sm text-slate-400">Technology</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Quality Scorecard -->
+                        <div class="flex gap-4">
+                            <div class="text-center">
+                                <div class="text-[10px] text-slate-500 uppercase font-bold mb-1">Quality Score</div>
+                                <div id="quality-score" class="text-xl font-bold text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 rounded-lg">--/100</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="text-[10px] text-slate-500 uppercase font-bold mb-1">Valuation</div>
+                                <div id="val-badge" class="text-xs font-bold text-slate-300 bg-slate-800 px-3 py-2 rounded-lg border border-slate-700">---</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metric Grid -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-4 border-t border-slate-800/50">
+                        <div><div class="text-[10px] text-slate-500 uppercase">P/E Ratio</div><div id="fund-pe" class="text-lg font-mono text-white">---</div></div>
+                        <div><div class="text-[10px] text-slate-500 uppercase">Div Yield</div><div id="fund-div" class="text-lg font-mono text-emerald-400">---</div></div>
+                        <div><div class="text-[10px] text-slate-500 uppercase">Beta</div><div id="fund-beta" class="text-lg font-mono text-white">---</div></div>
+                        <div><div class="text-[10px] text-slate-500 uppercase">Next Earnings</div><div id="fund-earn" class="text-sm font-mono text-amber-400 mt-1">---</div></div>
+                    </div>
+                </div>
+
+                <!-- STRATEGY CONTROLS -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- Left: Strategy Configuration -->
+                    <div class="lg:col-span-6 space-y-4">
+                        
+                        <!-- Technical Indicators -->
+                        <div class="glass-panel rounded-xl p-5 border-l-4 border-l-blue-500">
+                            <h3 class="text-xs font-bold text-blue-400 uppercase mb-4 flex items-center gap-2">
+                                <i data-lucide="activity" class="w-4 h-4"></i> Technicals
+                            </h3>
+                            <div class="grid grid-cols-3 gap-4 text-center">
+                                <div class="bg-slate-900 rounded p-2">
+                                    <div class="text-[10px] text-slate-500">RSI (14)</div>
+                                    <div id="tech-rsi" class="font-mono font-bold text-white text-sm">--</div>
+                                </div>
+                                <div class="bg-slate-900 rounded p-2">
+                                    <div class="text-[10px] text-slate-500">SMA 50</div>
+                                    <div id="tech-sma50" class="font-mono font-bold text-white text-sm">--</div>
+                                </div>
+                                <div class="bg-slate-900 rounded p-2">
+                                    <div class="text-[10px] text-slate-500">SMA 200</div>
+                                    <div id="tech-sma200" class="font-mono font-bold text-white text-sm">--</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="glass-panel rounded-xl p-5">
+                            <div class="flex justify-between items-center mb-6">
+                                <h3 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="sliders" class="w-4 h-4 text-gold-500"></i> Configuration</h3>
+                                
+                                <select id="strat-preset" onchange="applyPreset()" class="bg-slate-950 border border-slate-700 text-xs rounded px-2 py-1 text-slate-300 outline-none">
+                                    <option value="" disabled selected>Load Strategy...</option>
+                                    <option value="custom">Custom</option>
+                                    <option value="csp">Cash Secured Put</option>
+                                    <option value="cc">Covered Call</option>
+                                    <option value="collar">Collar (Prot Put + Short Call)</option>
+                                    <option value="bull_call">Bull Call Spread</option>
+                                    <option value="bear_put">Bear Put Spread</option>
+                                    <option value="ic">Iron Condor</option>
+                                    <option value="strangle">Short Strangle</option>
+                                    <option value="butterfly">Butterfly</option>
+                                </select>
+                            </div>
+
+                            <!-- Global Settings -->
+                            <div class="grid grid-cols-2 gap-4 mb-6">
+                                <div>
+                                    <label class="text-[10px] text-slate-500 uppercase font-bold">DTE (Days)</label>
+                                    <input type="number" id="inp-dte" value="30" class="term-input w-full" oninput="calculate()">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] text-emerald-400 uppercase font-bold">Shares Held</label>
+                                    <input type="number" id="inp-shares" value="0" class="term-input w-full border-emerald-500/30 focus:border-emerald-500" oninput="calculate()" placeholder="0">
+                                </div>
+                            </div>
+
+                            <!-- Legs Table -->
+                            <div class="space-y-2">
+                                <div class="grid grid-cols-12 gap-2 text-[10px] text-slate-500 uppercase font-bold px-1">
+                                    <div class="col-span-2">Type</div>
+                                    <div class="col-span-2">Action</div>
+                                    <div class="col-span-2 text-center">Qty</div>
+                                    <div class="col-span-3">Strike</div>
+                                    <div class="col-span-2">Prem</div>
+                                    <div class="col-span-1"></div>
+                                </div>
+                                <div id="legs-container" class="space-y-2"></div>
+                                <button onclick="addLeg()" class="w-full py-2 mt-2 border border-slate-800 hover:bg-slate-800 rounded-lg text-xs text-slate-500 hover:text-white transition-colors border-dashed">+ Add Contract Leg</button>
+                            </div>
+                        </div>
+
+                        <!-- Results Summary -->
+                        <div class="glass-panel rounded-xl p-5 bg-gradient-to-b from-slate-900 to-slate-950">
+                            <div class="grid grid-cols-2 gap-6 mb-4 pb-4 border-b border-slate-800">
+                                <div>
+                                    <div class="text-[10px] text-slate-500 uppercase font-bold mb-1">Net Cash Flow</div>
+                                    <div id="res-income" class="text-2xl font-mono font-bold text-white">$0.00</div>
+                                    <div id="res-income-label" class="text-[10px] text-slate-500">Premium</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-[10px] text-slate-500 uppercase font-bold mb-1">Capital Required</div>
+                                    <div id="res-capital" class="text-2xl font-mono font-bold text-white">$0.00</div>
+                                    <div class="text-[10px] text-slate-500">Margin/Cash</div>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-3 gap-2">
+                                <div>
+                                    <div class="text-[10px] text-slate-500 uppercase">Max Profit</div>
+                                    <div id="res-max-prof" class="font-mono text-emerald-400 text-sm font-bold">---</div>
+                                </div>
+                                <div>
+                                    <div class="text-[10px] text-slate-500 uppercase">Max Loss</div>
+                                    <div id="res-max-loss" class="font-mono text-danger-500 text-sm font-bold">---</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-[10px] text-slate-500 uppercase">Ann. ROC</div>
+                                    <div id="res-roc" class="font-mono text-gold-500 text-sm font-bold">0.00%</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Advanced Analytics -->
+                    <div class="lg:col-span-6 space-y-4">
+                        
+                        <!-- Greeks Panel & Glossary -->
+                        <div class="glass-panel rounded-xl p-5">
+                            <h3 class="text-sm font-bold text-white uppercase mb-4 flex items-center gap-2">
+                                <i data-lucide="variable" class="w-4 h-4 text-slate-400"></i> Portfolio Greeks (BSM)
+                            </h3>
+                            
+                            <div class="grid grid-cols-3 gap-4 mb-4">
+                                <div class="text-center p-2 rounded bg-slate-900 border border-slate-800">
+                                    <div class="text-[10px] text-slate-500 uppercase">Delta</div>
+                                    <div id="greek-delta" class="font-mono font-bold text-white">0.00</div>
+                                    <div id="interp-delta" class="text-[10px] font-bold mt-1">Neutral</div>
+                                </div>
+                                <div class="text-center p-2 rounded bg-slate-900 border border-slate-800">
+                                    <div class="text-[10px] text-slate-500 uppercase">Theta</div>
+                                    <div id="greek-theta" class="font-mono font-bold text-emerald-400">0.00</div>
+                                    <div id="interp-theta" class="text-[10px] font-bold mt-1">Neutral</div>
+                                </div>
+                                <div class="text-center p-2 rounded bg-slate-900 border border-slate-800">
+                                    <div class="text-[10px] text-slate-500 uppercase">Vega</div>
+                                    <div id="greek-vega" class="font-mono font-bold text-white">0.00</div>
+                                    <div id="interp-vega" class="text-[10px] font-bold mt-1">Neutral</div>
+                                </div>
+                            </div>
+
+                            <!-- Greeks Glossary -->
+                            <div class="bg-slate-900/50 p-3 rounded-lg border border-slate-800 text-[10px] text-slate-400 space-y-2 leading-relaxed">
+                                <p><strong class="text-white">Delta:</strong> Directional risk. +50 Delta ≈ owning 50 shares.</p>
+                                <p><strong class="text-emerald-400">Theta:</strong> Time decay income. Theoretical $ earned per day.</p>
+                                <p><strong class="text-white">Vega:</strong> Volatility risk. P/L change if IV moves 1%.</p>
+                            </div>
+                        </div>
+
+                        <!-- Trade Report Card -->
+                        <div id="trade-grader" class="glass-panel rounded-xl p-6 border-l-4 border-l-slate-700">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <h3 class="text-sm font-bold text-white uppercase flex items-center gap-2">
+                                        <i data-lucide="graduation-cap" class="w-4 h-4 text-gold-500"></i> Trade Report Card
+                                    </h3>
+                                    <p class="text-[10px] text-slate-400 mt-1">Automated Setup Analysis</p>
+                                </div>
+                                <div id="grade-badge" class="text-3xl font-black text-slate-500 font-mono bg-slate-900 px-3 py-1 rounded border border-slate-800">-</div>
+                            </div>
+                            
+                            <ul id="grade-reasons" class="space-y-2 text-xs text-slate-300">
+                                <li class="flex items-center gap-2 text-slate-500"><i data-lucide="minus" class="w-3 h-3"></i> Awaiting Data...</li>
+                            </ul>
+                        </div>
+
+                        <!-- Outcomes Matrix -->
+                        <div class="glass-panel rounded-xl p-5 h-auto">
+                            <h3 class="text-sm font-bold text-white uppercase mb-4 flex items-center gap-2">
+                                <i data-lucide="split" class="w-4 h-4 text-gold-500"></i> Scenario Matrix
+                            </h3>
+                            
+                            <!-- Table Structure for Matrix -->
+                            <div class="overflow-auto max-h-64">
+                                <table class="w-full text-left text-xs text-slate-400 relative">
+                                    <thead class="bg-slate-900/90 text-[10px] uppercase font-bold text-slate-500 sticky top-0">
+                                        <tr>
+                                            <th class="px-4 py-2">Move %</th>
+                                            <th class="px-4 py-2">Stock Price</th>
+                                            <th class="px-4 py-2">Lazy P/L</th> <!-- New Column -->
+                                            <th class="px-4 py-2">Strategy P/L</th>
+                                            <th class="px-4 py-2">Return %</th>
+                                            <th class="px-4 py-2 text-right">Note</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="matrix-body" class="divide-y divide-slate-800 font-mono">
+                                        <!-- Rows generated by JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Strategy Playbook (Text) -->
+                        <div id="strat-playbook" class="glass-panel p-4 rounded-lg text-xs hidden">
+                            <h4 id="pb-title" class="font-bold text-white mb-1">Strategy Guide</h4>
+                            <p id="pb-desc" class="text-slate-400 leading-relaxed">---</p>
+                            <div class="mt-2 flex gap-4">
+                                <span class="text-emerald-500">Best: <span id="pb-best" class="text-slate-400">---</span></span>
+                                <span class="text-danger-500">Risk: <span id="pb-worst" class="text-slate-400">---</span></span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- LOGIC -->
+    <script>
+        const State = { price: 0, hv: 0.2, divYield: 0, qualityScore: 50, legs: [], pop: 0, ev: 0, roc: 0 };
+        let legCounter = 0;
+
+        // Playbook Data
+        const strategies = {
+            'custom': { t: "Custom", d: "Manual configuration.", b: "Dependent on legs.", w: "Dependent on legs." },
+            'csp': { t: "Cash Secured Put", d: "Selling a Put option while holding enough cash to buy the stock if assigned.", b: "Neutral/Bullish. Happy to own stock.", w: "Stock crash. Buy high." },
+            'cc': { t: "Covered Call", d: "Selling a Call option against 100 shares you already own.", b: "Neutral/Bullish. Income.", w: "Stock crash or rip (capped)." },
+            'collar': { t: "Collar", d: "Long Stock + Long Put + Short Call.", b: "Slow grind up.", w: "Flat/Down (cost drag)." },
+            'bull_call': { t: "Bull Call Spread", d: "Buying a lower strike Call and selling a higher strike Call.", b: "Moderate Rise.", w: "Drop below strike." },
+            'bear_put': { t: "Bear Put Spread", d: "Buying a higher strike Put and selling a lower strike Put.", b: "Moderate Drop.", w: "Rise above strike." },
+            'ic': { t: "Iron Condor", d: "Selling a Call Spread and a Put Spread simultaneously.", b: "Flat/Rangebound.", w: "Big Move." },
+            'strangle': { t: "Short Strangle", d: "Selling an OTM Call and an OTM Put.", b: "Neutral/Rangebound.", w: "Big Move in either direction (Undefined Risk)." },
+            'butterfly': { t: "Long Butterfly", d: "Buying 1 ITM Call, Selling 2 ATM Calls, Buying 1 OTM Call.", b: "Pin Risk. Stock finishes exactly at short strike.", w: "Big Move away from center strike." }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            fetchData();
+        });
+
+        // --- FETCHING ---
+        async function fetchData() {
+            const ticker = document.getElementById('ticker-input').value.toUpperCase();
+            const apiKey = document.getElementById('api-key').value;
+            const loader = document.getElementById('loader');
+            
+            if(!ticker) return;
+            loader.classList.remove('hidden');
+
+            try {
+                const [profRes, ratioRes, divRes, histRes, earnRes] = await Promise.all([
+                    fetch(`https://financialmodelingprep.com/stable/profile?symbol=${ticker}&apikey=${apiKey}`),
+                    fetch(`https://financialmodelingprep.com/stable/ratios?symbol=${ticker}&period=quarter&apikey=${apiKey}`),
+                    fetch(`https://financialmodelingprep.com/stable/dividends?symbol=${ticker}&apikey=${apiKey}`),
+                    fetch(`https://financialmodelingprep.com/stable/historical-price-eod/full?symbol=${ticker}&apikey=${apiKey}`),
+                    fetch(`https://financialmodelingprep.com/stable/earnings?symbol=${ticker}&apikey=${apiKey}`)
+                ]);
+
+                const profData = await profRes.json();
+                const ratioData = await ratioRes.json();
+                const divData = await divRes.json();
+                const histData = await histRes.json();
+                const earnData = await earnRes.json();
+
+                if(!profData.length) throw new Error("Ticker not found");
+                const p = profData[0];
+                State.price = p.price;
+
+                document.getElementById('fund-name').innerText = p.companyName;
+                document.getElementById('fund-ticker').innerText = p.symbol;
+                document.getElementById('fund-price').innerText = `$${p.price.toFixed(2)}`;
+                document.getElementById('fund-sector').innerText = p.sector;
+                document.getElementById('fund-beta').innerText = p.beta ? p.beta.toFixed(2) : '-';
+
+                // Quality Score & P/E Fix
+                let roe=0, debtEq=0, currentRatio=0, pe=0;
+                if(ratioData.length) {
+                    const r = ratioData.find(x => x.priceToEarningsRatio || x.priceEarningsRatio || x.peRatio) || ratioData[0];
+                    roe = r.returnOnEquity || 0;
+                    debtEq = r.debtEquityRatio || 0;
+                    currentRatio = r.currentRatio || 0;
+                    pe = r.priceToEarningsRatio || r.priceEarningsRatio || r.peRatio || 0;
+                }
+                
+                let score = 50; 
+                if(roe > 0.15) score += 15; else if(roe > 0.08) score += 5; else score -= 10;
+                if(debtEq < 0.5) score += 15; else if(debtEq > 2.0) score -= 15;
+                if(currentRatio > 1.5) score += 10; else if(currentRatio < 1.0) score -= 10;
+                if(pe > 0 && pe < 25) score += 10; else if(pe > 50) score -= 10;
+                score = Math.max(0, Math.min(100, score));
+                State.qualityScore = score;
+                
+                const scoreEl = document.getElementById('quality-score');
+                scoreEl.innerText = score + "/100";
+                scoreEl.className = `text-xl font-bold px-3 py-1 rounded-lg border ${score > 70 ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' : score < 40 ? 'text-danger-500 border-danger-500/30 bg-danger-500/10' : 'text-gold-500 border-gold-500/30 bg-gold-500/10'}`;
+
+                document.getElementById('fund-pe').innerText = pe ? pe.toFixed(2) : 'N/A';
+                const vBadge = document.getElementById('val-badge');
+                if(pe>0 && pe<15) { vBadge.innerText = "Value"; vBadge.className = "text-xs font-bold text-emerald-400 bg-emerald-950 px-3 py-2 rounded-lg border border-emerald-900"; }
+                else if(pe>35) { vBadge.innerText = "Expensive"; vBadge.className = "text-xs font-bold text-danger-500 bg-danger-950 px-3 py-2 rounded-lg border border-danger-900"; }
+                else { vBadge.innerText = "Fair"; vBadge.className = "text-xs font-bold text-slate-300 bg-slate-800 px-3 py-2 rounded-lg border border-slate-700"; }
+
+                let divSum = 0;
+                if(divData.length) {
+                    const yrAgo = new Date(); yrAgo.setFullYear(yrAgo.getFullYear()-1);
+                    divSum = divData.filter(d=>new Date(d.date)>=yrAgo).reduce((a,b)=>a+b.dividend,0);
+                }
+                const dy = p.price ? divSum/p.price : 0;
+                State.divYield = dy;
+                document.getElementById('fund-div').innerText = (dy*100).toFixed(2) + "%";
+
+                const today = new Date();
+                const nextE = earnData.sort((a,b)=>new Date(a.date)-new Date(b.date)).find(e=>new Date(e.date)>=today);
+                document.getElementById('fund-earn').innerText = nextE ? new Date(nextE.date).toLocaleDateString() : 'N/A';
+
+                const history = Array.isArray(histData) ? histData : (histData.historical||[]);
+                if(history.length > 30) {
+                    history.sort((a,b)=>new Date(b.date)-new Date(a.date)); // Newest first
+                    const closes = history.map(h => h.close).reverse(); // Oldest first for calculation logic
+                    
+                    // Technicals
+                    const sma50 = calculateSMA(closes, 50);
+                    const sma200 = calculateSMA(closes, 200);
+                    const rsi = calculateRSI(closes, 14);
+                    
+                    document.getElementById('tech-sma50').innerText = sma50 ? `$${sma50.toFixed(2)}` : '--';
+                    document.getElementById('tech-sma200').innerText = sma200 ? `$${sma200.toFixed(2)}` : '--';
+                    
+                    const rsiEl = document.getElementById('tech-rsi');
+                    rsiEl.innerText = rsi ? rsi.toFixed(1) : '--';
+                    if(rsi > 70) rsiEl.className = "font-mono font-bold text-danger-500 text-sm";
+                    else if(rsi < 30) rsiEl.className = "font-mono font-bold text-emerald-400 text-sm";
+                    else rsiEl.className = "font-mono font-bold text-white text-sm";
+
+                    // Volatility
+                    const returns = [];
+                    for(let i=0; i<30; i++) returns.push(Math.log(history[i].close/history[i+1].close));
+                    const mean = returns.reduce((a,b)=>a+b,0)/30;
+                    const variance = returns.reduce((a,b)=>a+Math.pow(b-mean,2),0)/29;
+                    State.hv = Math.sqrt(variance)*Math.sqrt(252);
+                }
+
+                // Initial Load
+                applyPreset();
+
+            } catch(e) {
+                console.error(e);
+                alert("Data Fetch Error");
+            } finally {
+                loader.classList.add('hidden');
+            }
+        }
+
+        // --- TECHNICALS HELPER ---
+        function calculateSMA(data, period) {
+            if (data.length < period) return null;
+            const slice = data.slice(data.length - period);
+            const sum = slice.reduce((a, b) => a + b, 0);
+            return sum / period;
+        }
+
+        function calculateRSI(data, period) {
+            if (data.length < period + 1) return null;
+            let gains = 0, losses = 0;
+            // Calculate initial average
+            for (let i = 1; i <= period; i++) {
+                const diff = data[i] - data[i - 1];
+                if (diff >= 0) gains += diff; else losses += Math.abs(diff);
+            }
+            let avgGain = gains / period;
+            let avgLoss = losses / period;
+
+            // Smooth
+            for (let i = period + 1; i < data.length; i++) {
+                const diff = data[i] - data[i - 1];
+                const gain = diff >= 0 ? diff : 0;
+                const loss = diff < 0 ? Math.abs(diff) : 0;
+                avgGain = ((avgGain * (period - 1)) + gain) / period;
+                avgLoss = ((avgLoss * (period - 1)) + loss) / period;
+            }
+            
+            if (avgLoss === 0) return 100;
+            const rs = avgGain / avgLoss;
+            return 100 - (100 / (1 + rs));
+        }
+
+        // --- LEG MANAGEMENT ---
+        function addLeg(data=null) {
+            legCounter++;
+            const container = document.getElementById('legs-container');
+            const div = document.createElement('div');
+            div.className = "leg-row flex gap-1 items-center text-xs";
+            div.id = `leg-${legCounter}`;
+
+            // Default to PUT
+            const type = data ? data.type : 'put';
+            const action = data ? data.action : 'sell';
+            const qty = data ? data.qty : 1;
+            const strike = data ? data.strike : Math.floor(State.price);
+            const prem = data ? data.prem : (State.price*0.02).toFixed(2);
+
+            div.innerHTML = `
+                <select class="leg-action bg-slate-900 border border-slate-700 text-slate-300 rounded px-1 w-12" onchange="calculate()">
+                    <option value="sell">Sell</option>
+                    <option value="buy">Buy</option>
+                </select>
+                <select class="leg-type bg-slate-900 border border-slate-700 rounded px-1 w-12 font-bold" onchange="updateLegColors(this); calculate()">
+                    <option value="call">Call</option>
+                    <option value="put">Put</option>
+                </select>
+                <input type="number" class="leg-qty term-input w-8 text-center" value="${qty}" oninput="calculate()">
+                <input type="number" class="leg-strike term-input w-16" value="${strike}" placeholder="K" oninput="calculate()">
+                <input type="number" class="leg-prem term-input w-14" value="${prem}" placeholder="$" oninput="calculate()">
+                <button onclick="document.getElementById('${div.id}').remove(); calculate()" class="text-slate-600 hover:text-danger-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+            `;
+            container.appendChild(div);
+
+            // Set values explicitly
+            const row = document.getElementById(`leg-${legCounter}`);
+            row.querySelector('.leg-action').value = action;
+            row.querySelector('.leg-type').value = type;
+            
+            // Color code
+            updateLegColors(row.querySelector('.leg-type'));
+
+            lucide.createIcons();
+            calculate();
+        }
+
+        function updateLegColors(selectEl) {
+            if(selectEl.value === 'call') {
+                selectEl.className = "leg-type bg-slate-900 border border-gold-500/50 text-gold-500 rounded px-1 w-12 font-bold";
+            } else {
+                selectEl.className = "leg-type bg-slate-900 border border-emerald-500/50 text-emerald-400 rounded px-1 w-12 font-bold";
+            }
+        }
+
+        function getLegs() {
+            const legs = [];
+            document.querySelectorAll('.leg-row').forEach(row => {
+                legs.push({
+                    type: row.querySelector('.leg-type').value,
+                    action: row.querySelector('.leg-action').value,
+                    qty: parseFloat(row.querySelector('.leg-qty').value)||0,
+                    strike: parseFloat(row.querySelector('.leg-strike').value)||0,
+                    prem: parseFloat(row.querySelector('.leg-prem').value)||0
+                });
+            });
+            return legs;
+        }
+
+        function applyPreset() {
+            const val = document.getElementById('strat-preset').value;
+            const p = State.price;
+            
+            // Safe check for elements
+            const pbDiv = document.getElementById('strat-playbook');
+            const pbTitle = document.getElementById('pb-title');
+            const pbDesc = document.getElementById('pb-desc');
+            const pbBest = document.getElementById('pb-best');
+            const pbWorst = document.getElementById('pb-worst');
+
+            const pb = strategies[val];
+            if (pb && pbDiv && pbTitle) {
+                pbDiv.classList.remove('hidden');
+                pbTitle.innerText = pb.t;
+                pbDesc.innerText = pb.d;
+                pbBest.innerText = pb.b;
+                pbWorst.innerText = pb.w;
+            } else if (pbDiv) {
+                pbDiv.classList.add('hidden');
+            }
+
+            if(!val || val==='custom') return;
+            
+            document.getElementById('legs-container').innerHTML = '';
+            
+            if(val==='csp') addLeg({type:'put', action:'sell', qty:1, strike:Math.floor(p*0.95), prem:(p*0.015).toFixed(2)});
+            if(val==='cc') addLeg({type:'call', action:'sell', qty:1, strike:Math.ceil(p*1.05), prem:(p*0.01).toFixed(2)});
+            if(val==='collar') {
+                addLeg({type:'put', action:'buy', qty:1, strike:Math.floor(p*0.9), prem:(p*0.01).toFixed(2)});
+                addLeg({type:'call', action:'sell', qty:1, strike:Math.ceil(p*1.1), prem:(p*0.015).toFixed(2)});
+            }
+            if(val==='bull_call') {
+                addLeg({type:'call', action:'buy', qty:1, strike:Math.floor(p), prem:(p*0.04).toFixed(2)});
+                addLeg({type:'call', action:'sell', qty:1, strike:Math.ceil(p*1.05), prem:(p*0.015).toFixed(2)});
+            }
+            if(val==='bear_put') {
+                addLeg({type:'put', action:'buy', qty:1, strike:Math.floor(p), prem:(p*0.04).toFixed(2)});
+                addLeg({type:'put', action:'sell', qty:1, strike:Math.floor(p*0.95), prem:(p*0.015).toFixed(2)});
+            }
+            if(val==='ic') {
+                addLeg({type:'put', action:'buy', qty:1, strike:Math.floor(p*0.85), prem:0.2});
+                addLeg({type:'put', action:'sell', qty:1, strike:Math.floor(p*0.9), prem:0.8});
+                addLeg({type:'call', action:'sell', qty:1, strike:Math.ceil(p*1.1), prem:0.8});
+                addLeg({type:'call', action:'buy', qty:1, strike:Math.ceil(p*1.15), prem:0.2});
+            }
+            if(val==='strangle') {
+                addLeg({type:'put', action:'sell', qty:1, strike:Math.floor(p*0.9), prem:(p*0.01).toFixed(2)});
+                addLeg({type:'call', action:'sell', qty:1, strike:Math.ceil(p*1.1), prem:(p*0.01).toFixed(2)});
+            }
+            if(val==='butterfly') {
+                addLeg({type:'call', action:'buy', qty:1, strike:Math.floor(p*0.95), prem: (p*0.03).toFixed(2)});
+                addLeg({type:'call', action:'sell', qty:2, strike:Math.floor(p), prem: (p*0.015).toFixed(2)});
+                addLeg({type:'call', action:'buy', qty:1, strike:Math.ceil(p*1.05), prem: (p*0.005).toFixed(2)});
+            }
+            calculate();
+        }
+
+        function calculate() {
+            const legs = getLegs();
+            const sharesHeldEl = document.getElementById('inp-shares');
+            const dteEl = document.getElementById('inp-dte');
+            
+            if (!sharesHeldEl || !dteEl) return;
+
+            const sharesHeld = parseFloat(sharesHeldEl.value)||0;
+            const dte = parseInt(dteEl.value)||30;
+            
+            let netPrem = 0;
+            let capitalReq = 0;
+            
+            // 1. Calculate Net Premium
+            legs.forEach(l => {
+                const total = l.prem * 100 * l.qty;
+                if(l.action === 'sell') netPrem += total; else netPrem -= total;
+            });
+
+            // 2. Advanced Collateral Logic (Spread Aware)
+            // Fix: Map to new objects to avoid mutating 'legs'
+            const collateralLegs = legs.map(l => ({...l})); 
+            
+            let shortPuts = collateralLegs.filter(l => l.type === 'put' && l.action === 'sell').sort((a,b) => b.strike - a.strike);
+            let longPuts = collateralLegs.filter(l => l.type === 'put' && l.action === 'buy');
+            
+            let shortCalls = collateralLegs.filter(l => l.type === 'call' && l.action === 'sell').sort((a,b) => a.strike - b.strike);
+            let longCalls = collateralLegs.filter(l => l.type === 'call' && l.action === 'buy');
+
+            // --- PUTS Logic ---
+            shortPuts.forEach(sp => {
+                let needed = sp.qty;
+
+                // Try to cover with Long Puts
+                for(let lp of longPuts) {
+                    if(needed <= 0) break;
+                    if(lp.qty > 0) {
+                        const used = Math.min(needed, lp.qty);
+                        // If Long Strike >= Short Strike, fully covered.
+                        // If Long Strike < Short Strike, Credit Spread (Risk is width).
+                        if(lp.strike < sp.strike) {
+                            capitalReq += (sp.strike - lp.strike) * 100 * used;
+                        } 
+                        // If lp >= sp, risk is capped at premium paid (already in netPrem)
+                        
+                        needed -= used;
+                        lp.qty -= used;
+                    }
+                }
+
+                // Remaining are Cash Secured
+                if(needed > 0) {
+                    capitalReq += sp.strike * 100 * needed;
+                }
+            });
+
+            // --- CALLS Logic ---
+            let availableShares = sharesHeld; 
+            shortCalls.forEach(sc => {
+                let needed = sc.qty;
+
+                // 1. Cover with Shares
+                const shareCovered = Math.floor(availableShares / 100);
+                const takingShares = Math.min(needed, shareCovered);
+                needed -= takingShares;
+                availableShares -= (takingShares * 100);
+
+                // 2. Cover with Long Calls (Spread)
+                if(needed > 0) {
+                    for(let lc of longCalls) {
+                        if(needed <= 0) break;
+                        if(lc.qty > 0) {
+                            const used = Math.min(needed, lc.qty);
+                            if(lc.strike > sc.strike) {
+                                capitalReq += (lc.strike - sc.strike) * 100 * used;
+                            }
+                            needed -= used;
+                            lc.qty -= used;
+                        }
+                    }
+                }
+
+                // 3. Naked Calls
+                if(needed > 0) {
+                    capitalReq += (State.price * 0.2 * 100 * needed);
+                }
+            });
+
+            // Add net debit if applicable
+            if(netPrem < 0) capitalReq += Math.abs(netPrem);
+
+            // Output Top Stats
+            const incEl = document.getElementById('res-income');
+            const capEl = document.getElementById('res-capital');
+            const rocEl = document.getElementById('res-roc');
+            const incLbl = document.getElementById('res-income-label');
+
+            if (incEl) {
+                incEl.innerText = (netPrem>=0?'+':'-') + `$${Math.abs(netPrem).toLocaleString(undefined,{minimumFractionDigits:2})}`;
+                incEl.className = netPrem >= 0 ? "text-lg font-mono font-bold text-emerald-400" : "text-lg font-mono font-bold text-danger-500";
+            }
+            if (incLbl) incLbl.innerText = netPrem >= 0 ? "Credit" : "Debit";
+            
+            if (capEl) capEl.innerText = `$${capitalReq.toLocaleString()}`;
+            
+            let rocVal = 0;
+            if (rocEl) {
+                if(capitalReq > 0) {
+                    rocVal = (netPrem/capitalReq)*(365/dte)*100;
+                    rocEl.innerText = rocVal.toFixed(2)+"%";
+                    rocEl.className = rocVal > 0 ? "font-mono text-emerald-400 text-sm font-bold" : "font-mono text-danger-500 text-sm font-bold";
+                } else rocEl.innerText = "0.00%";
+            }
+            State.roc = rocVal;
+
+            // --- THEORETICAL BOUNDS ---
+            // Use original 'legs' array for P/L calc, not the mutated collateral copy
+            const bounds = getTheoreticalBounds(legs, netPrem, sharesHeld);
+            const maxPEl = document.getElementById('res-max-prof');
+            const maxLEl = document.getElementById('res-max-loss');
+
+            if (maxPEl) maxPEl.innerText = (bounds.maxP === Infinity) ? "Unltd" : `$${bounds.maxP.toFixed(0)}`;
+            if (maxLEl) maxLEl.innerText = (bounds.minL === -Infinity) ? "Unltd" : `$${Math.abs(bounds.minL).toFixed(0)}`;
+
+            // Update Matrix & Stats
+            updateMatrix(legs, netPrem, sharesHeld);
+            updateGreeks(legs, dte);
+            updateStats(legs, netPrem, sharesHeld, dte);
+        }
+
+        // --- Math Engine (Black-Scholes-Merton) ---
+        function normalCDF(x) {
+            const t = 1 / (1 + 0.2316419 * Math.abs(x));
+            const d = 0.3989423 * Math.exp(-x * x / 2);
+            let prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+            if (x > 0) prob = 1 - prob;
+            return prob;
+        }
+
+        function normalPDF(x) {
+            return (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * x * x);
+        }
+
+        function getBlackScholesGreeks(S, K, T, r, q, sigma, type) {
+            if (T <= 0 || sigma <= 0 || S <= 0 || K <= 0) return { delta: 0, gamma: 0, theta: 0, vega: 0 };
+            const d1 = (Math.log(S / K) + (r - q + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+            const d2 = d1 - sigma * Math.sqrt(T);
+            const nd1 = normalPDF(d1);
+            const Nd1 = normalCDF(d1);
+            const Nd2 = normalCDF(d2);
+            const Nnegd1 = normalCDF(-d1);
+            const Nnegd2 = normalCDF(-d2);
+            let delta, theta;
+            if (type === 'call') {
+                delta = Math.exp(-q * T) * Nd1;
+                theta = (-((S * sigma * Math.exp(-q * T) * nd1) / (2 * Math.sqrt(T))) 
+                        - r * K * Math.exp(-r * T) * Nd2 
+                        + q * S * Math.exp(-q * T) * Nd1) / 365;
+            } else { 
+                delta = Math.exp(-q * T) * (Nd1 - 1);
+                theta = (-((S * sigma * Math.exp(-q * T) * nd1) / (2 * Math.sqrt(T))) 
+                        + r * K * Math.exp(-r * T) * Nnegd2 
+                        - q * S * Math.exp(-q * T) * Nnegd1) / 365;
+            }
+            const gamma = (Math.exp(-q * T) * nd1) / (S * sigma * Math.sqrt(T));
+            const vega = (S * Math.exp(-q * T) * nd1 * Math.sqrt(T)) / 100;
+            return { delta, gamma, theta, vega };
+        }
+
+        // --- THEORETICAL BOUNDS ---
+        function getTheoreticalBounds(legs, netPrem, shares) {
+            let maxP = -Infinity;
+            let minL = Infinity;
+            let points = new Set([0, State.price]);
+            legs.forEach(l => points.add(l.strike));
+            let sortedPoints = Array.from(points).sort((a,b)=>a-b);
+            const maxStrike = sortedPoints[sortedPoints.length-1] || State.price;
+            sortedPoints.push(maxStrike * 2 + 1000); 
+
+            let netCallDelta = shares;
+            legs.forEach(l => {
+                if(l.type === 'call') {
+                    if(l.action === 'buy') netCallDelta += l.qty * 100;
+                    else netCallDelta -= l.qty * 100;
+                }
+            });
+
+            sortedPoints.forEach(p => {
+                let pl = netPrem + (p - State.price) * shares;
+                legs.forEach(l => {
+                    let val = 0;
+                    if(l.type === 'put') val = Math.max(0, l.strike - p);
+                    else val = Math.max(0, p - l.strike);
+                    if(l.action === 'sell') pl -= val * 100 * l.qty;
+                    else pl += val * 100 * l.qty;
+                });
+                if(pl > maxP) maxP = pl;
+                if(pl < minL) minL = pl;
+            });
+            if(netCallDelta > 0) maxP = Infinity;
+            if(netCallDelta < 0) minL = -Infinity; 
+            return { maxP, minL };
+        }
+
+        function updateMatrix(legs, fixedIncome, shares) {
+            const tbody = document.getElementById('matrix-body');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+            
+            const scenarios = [];
+            for (let i = -20; i <= 20; i += 2.5) {
+                scenarios.push(i / 100);
+            }
+
+            scenarios.forEach(pct => {
+                const price = State.price * (1 + pct);
+                
+                // 1. Lazy P/L
+                const lazyPL = (price - State.price) * shares;
+
+                // 2. Strategy P/L
+                let pl = fixedIncome;
+                pl += (price - State.price) * shares;
+                
+                legs.forEach(l => {
+                    let val = 0;
+                    if(l.type === 'put') val = Math.max(0, l.strike - price);
+                    else val = Math.max(0, price - l.strike);
+                    
+                    if(l.action === 'sell') pl -= val * 100 * l.qty;
+                    else pl += val * 100 * l.qty;
+                });
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-900 transition-colors border-b border-slate-800";
+                
+                let note = "";
+                if(pct < 0) {
+                    const putAssign = legs.some(l => l.type==='put' && l.action==='sell' && l.strike > price);
+                    if(putAssign) note = "Put Assignment";
+                } else if(pct > 0) {
+                    const callAway = legs.some(l => l.type==='call' && l.action==='sell' && l.strike < price);
+                    if(callAway) note = "Called Away";
+                }
+
+                const plClass = pl >= 0 ? "text-emerald-400" : "text-danger-500";
+                const lazyClass = lazyPL >= 0 ? "text-slate-400" : "text-slate-600"; 
+                
+                tr.innerHTML = `
+                    <td class="px-4 py-2 text-slate-500">${pct>0?'+':''}${(pct*100).toFixed(1)}%</td>
+                    <td class="px-4 py-2 font-bold text-white">$${price.toFixed(2)}</td>
+                    <td class="px-4 py-2 font-mono ${lazyClass}">${lazyPL>=0?'+':''}$${lazyPL.toFixed(0)}</td>
+                    <td class="px-4 py-2 font-bold ${plClass}">${pl>=0?'+':''}$${pl.toFixed(0)}</td>
+                    <td class="px-4 py-2 ${plClass}">${(pl / (State.price*100)*100).toFixed(1)}%</td>
+                    <td class="px-4 py-2 text-right text-[10px] text-slate-500 uppercase">${note}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateGreeks(legs, dte) {
+            let totalDelta = 0, totalTheta = 0, totalVega = 0;
+            const S = State.price; const sigma = State.hv || 0.2; const q = State.divYield || 0; const r = 0.045; const T = dte / 365;
+            const sharesHeld = parseFloat(document.getElementById('inp-shares').value) || 0;
+            totalDelta += sharesHeld;
+
+            legs.forEach(l => {
+                const greeks = getBlackScholesGreeks(S, l.strike, T, r, q, sigma, l.type);
+                const direction = l.action === 'buy' ? 1 : -1;
+                totalDelta += greeks.delta * 100 * l.qty * direction;
+                totalTheta += greeks.theta * 100 * l.qty * direction;
+                totalVega += greeks.vega * 100 * l.qty * direction;
+            });
+            
+            const dEl = document.getElementById('greek-delta');
+            const tEl = document.getElementById('greek-theta');
+            const vEl = document.getElementById('greek-vega');
+
+            if (dEl) dEl.innerText = totalDelta.toFixed(1);
+            if (tEl) tEl.innerText = totalTheta.toFixed(1);
+            if (vEl) vEl.innerText = totalVega.toFixed(1);
+
+            // Interpretations
+            const iD = document.getElementById('interp-delta');
+            const iT = document.getElementById('interp-theta');
+            const iV = document.getElementById('interp-vega');
+            
+            if(iD) { iD.innerText = totalDelta > 20 ? "Bullish" : totalDelta < -20 ? "Bearish" : "Neutral"; iD.className = "text-[10px] font-bold mt-1 " + (totalDelta > 0 ? "text-emerald-400" : "text-danger-500"); }
+            if(iT) { iT.innerText = totalTheta > 1 ? "Income ($/day)" : totalTheta < -1 ? "Paying Decay" : "Stable"; iT.className = "text-[10px] font-bold mt-1 " + (totalTheta > 0 ? "text-emerald-400" : "text-danger-500"); }
+            if(iV) { iV.innerText = totalVega > 5 ? "Long Vol" : totalVega < -5 ? "Short Vol" : "Neutral"; iV.className = "text-[10px] font-bold mt-1 " + (totalVega > 0 ? "text-emerald-400" : "text-danger-500"); }
+        }
+
+        function updateTradeGrade() {
+            // Weights: Quality 30%, PoP 30%, EV 20%, ROC 20%
+            const scoreQ = State.qualityScore;
+            const scoreP = Math.min(100, State.pop);
+            const scoreE = State.ev > 0 ? 100 : 0;
+            const scoreR = Math.min(100, State.roc * 2); // Cap ROC score
+
+            const finalScore = (scoreQ * 0.3) + (scoreP * 0.3) + (scoreE * 0.2) + (scoreR * 0.2);
+            
+            let grade = "F";
+            let color = "text-danger-500 border-danger-500/30 bg-danger-500/10";
+            if(finalScore > 90) { grade="A+"; color="text-emerald-400 border-emerald-500/30 bg-emerald-500/10"; }
+            else if(finalScore > 80) { grade="A"; color="text-emerald-400 border-emerald-500/30 bg-emerald-500/10"; }
+            else if(finalScore > 70) { grade="B"; color="text-blue-400 border-blue-500/30 bg-blue-500/10"; }
+            else if(finalScore > 60) { grade="C"; color="text-gold-500 border-gold-500/30 bg-gold-500/10"; }
+            
+            const badge = document.getElementById('grade-badge');
+            if(badge) {
+                badge.innerText = grade;
+                badge.className = `text-3xl font-black font-mono px-3 py-1 rounded border ${color}`;
+            }
+
+            const reasons = document.getElementById('grade-reasons');
+            if(reasons) {
+                let html = "";
+                if(State.qualityScore > 70) html += `<li class="flex items-center gap-2 text-emerald-400"><i data-lucide="check" class="w-3 h-3"></i> Strong Fundamentals</li>`;
+                else if(State.qualityScore < 40) html += `<li class="flex items-center gap-2 text-danger-500"><i data-lucide="x" class="w-3 h-3"></i> Weak Fundamentals</li>`;
+                
+                if(State.pop > 70) html += `<li class="flex items-center gap-2 text-emerald-400"><i data-lucide="check" class="w-3 h-3"></i> High Probability (>70%)</li>`;
+                else if(State.pop < 50) html += `<li class="flex items-center gap-2 text-danger-500"><i data-lucide="x" class="w-3 h-3"></i> Low Probability (<50%)</li>`;
+
+                if(State.ev > 0) html += `<li class="flex items-center gap-2 text-emerald-400"><i data-lucide="check" class="w-3 h-3"></i> Positive Expectancy</li>`;
+                else html += `<li class="flex items-center gap-2 text-danger-500"><i data-lucide="x" class="w-3 h-3"></i> Negative Expectancy</li>`;
+                
+                reasons.innerHTML = html;
+                lucide.createIcons();
+            }
+        }
+
+        function updateStats(legs, fixedIncome, shares, dte) {
+            const sims = 1000;
+            const vol = State.hv;
+            const t = dte/365;
+            let wins = 0;
+            let totalPL = 0;
+
+            for(let i=0; i<sims; i++) {
+                const rand = Math.random()+Math.random()+Math.random()-1.5;
+                const st = State.price * Math.exp((0.045 - 0.5*vol*vol)*t + vol*Math.sqrt(t)*rand);
+                
+                let pl = fixedIncome + (st - State.price) * shares;
+                legs.forEach(l => {
+                    let val = l.type==='put' ? Math.max(0, l.strike-st) : Math.max(0, st-l.strike);
+                    if(l.action==='sell') pl -= val*100*l.qty; else pl += val*100*l.qty;
+                });
+                if(pl > 0) wins++;
+                totalPL += pl;
+            }
+            
+            const winRate = (wins/sims)*100;
+            State.pop = winRate;
+            
+            const ev = totalPL / sims;
+            State.ev = ev;
+
+            const popEl = document.getElementById('stat-pop');
+            if (popEl) {
+                popEl.innerText = winRate.toFixed(1) + "%";
+                popEl.className = winRate > 50 ? "text-lg font-mono font-bold text-blue-400" : "text-lg font-mono font-bold text-danger-500";
+            }
+            
+            const evEl = document.getElementById('stat-ev');
+            if (evEl) {
+                evEl.innerText = (ev >= 0 ? '+' : '') + `$${ev.toFixed(2)}`;
+                evEl.className = ev >= 0 ? "text-3xl font-mono font-bold text-blue-400" : "text-3xl font-mono font-bold text-red-400";
+            }
+
+            updateTradeGrade();
+        }
+
+    </script>
+</body>
+</html>
